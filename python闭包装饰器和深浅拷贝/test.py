@@ -88,7 +88,7 @@ def get_workspace_members(workspace_id):
 if __name__ == "__main__":
     # 1. 先获取空间列表
     spaces = get_workspace_list()
-
+    print("git-test")
     # 2. 如果有空间，取第一个空间演示查询成员
     if spaces:
         target_space_id = spaces[0]['id']
