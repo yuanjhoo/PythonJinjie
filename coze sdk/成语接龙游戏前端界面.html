@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成语接龙游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .game-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 2px solid #e9ecef;
+        }
+
+        .current-idiom {
+            font-size: 1.5em;
+            color: #495057;
+            margin-bottom: 10px;
+        }
+
+        .current-idiom span {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .input-section {
+            margin: 20px 0;
+        }
+
+        input[type="text"] {
+            width: 200px;
+            padding: 12px 15px;
+            font-size: 1.1em;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
+        }
+
+        button {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1em;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .history {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .history-title {
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 5px;
+        }
+
+        .history-item {
+            background: #f8f9fa;
+            padding: 8px 12px;
+            margin: 5px 0;
+            border-radius: 5px;
+            font-size: 0.9em;
+            border-left: 3px solid #667eea;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 成语接龙</h1>
+        
+        <div class="game-info">
+            <div class="current-idiom">
+                当前成语：<span id="currentIdiom">等待开始...</span>
+            </div>
+        </div>
+
+        <div class="input-section">
+            <input type="text" id="idiomInput" placeholder="请输入成语" maxlength="4">
+            <button onclick="submitIdiom()">提交</button>
+        </div>
+
+        <div id="statusIndicator" class="status-indicator" style="display: none;">
+            <div class="loading"></div>
+            <span>AI思考中...</span>
+        </div>
+
+        <div id="messageArea"></div>
+
+        <div class="history">
+            <div class="history-title">游戏记录</div>
+            <div id="historyList"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentIdiom = '';
+        let gameHistory = [];
+
+        // 初始化游戏
+        async function initGame() {
+            try {
+                const response = await fetch('http://localhost:5000/init');
+                const data = await response.json();
+
+                if (data.success) {
+                    currentIdiom = data.current_idiom;
+                    gameHistory = data.history || [];
+                    document.getElementById('currentIdiom').textContent = currentIdiom;
+                    updateHistory();
+                    showMessage('游戏开始！请输入成语接龙。', 'success');
+                } else {
+                    showMessage('初始化失败', 'error');
+                }
+            } catch (error) {
+                showMessage('初始化游戏失败: ' + error.message, 'error');
+            }
+        }
+
+        // 提交成语
+        async function submitIdiom() {
+            const input = document.getElementById('idiomInput');
+            const idiom = input.value.trim();
+            
+            if (!idiom) {
+                showMessage('请输入成语！', 'error');
+                return;
+            }
+
+            if (idiom.length !== 4) {
+                showMessage('请输入4个字的成语！', 'error');
+                return;
+            }
+
+            // 检查首字母是否匹配
+            if (currentIdiom && idiom[0] !== currentIdiom[currentIdiom.length - 1]) {
+                showMessage(`请输入以"${currentIdiom[currentIdiom.length - 1]}"开头的成语！`, 'error');
+                return;
+            }
+
+            // 显示加载状态
+            showLoading(true);
+
+            try {
+                const response = await fetch('http://localhost:5000/play', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ idiom: idiom })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showMessage(data.error, 'error');
+                } else if (data.success) {
+                    currentIdiom = data.current_idiom;
+                    gameHistory = data.history || [];
+                    
+                    document.getElementById('currentIdiom').textContent = currentIdiom;
+                    input.value = '';
+                    
+                    showMessage(`AI接龙成功：${data.sdk_response}`, 'success');
+                    updateHistory();
+                } else {
+                    showMessage('游戏出错，请重试！', 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误，请检查后端服务是否运行：' + error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 显示消息
+        function showMessage(text, type) {
+            const messageArea = document.getElementById('messageArea');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = text;
+            messageArea.appendChild(messageDiv);
+
+            // 自动移除旧消息
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+
+        // 更新历史记录
+        function updateHistory() {
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = '';
+
+            gameHistory.forEach((record, index) => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                
+                const timestamp = new Date(record.timestamp).toLocaleString();
+                historyItem.innerHTML = `
+                    <strong>${record.user}</strong> → <strong>${record.ai}</strong>
+                    <small style="float: right; color: #666;">${timestamp}</small>
+                `;
+                
+                historyList.appendChild(historyItem);
+            });
+        }
+
+        // 显示/隐藏加载状态
+        function showLoading(show) {
+            const statusIndicator = document.getElementById('statusIndicator');
+            statusIndicator.style.display = show ? 'flex' : 'none';
+        }
+
+        // 绑定回车键事件
+        document.getElementById('idiomInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                submitIdiom();
+            }
+        });
+
+        // 页面加载完成后初始化游戏
+        window.onload = function() {
+            initGame();
+        };
+    </script>
+</body>
+</html>
